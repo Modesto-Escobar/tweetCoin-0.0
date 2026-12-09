@@ -2,7 +2,7 @@
 \alias{load_tweets}
 \title{Import CSV Twitter data}
 \description{
-Reads Twitter data that was previously saved as a .CSV file and converts it into a data.frame.
+Reads Twitter data previously saved in a file. Tweets can no longer be downloaded with this package: this function reads files already saved.
 }
 \usage{
 load_tweets(name, type = c("user","search","stream"), format = c("binary","delimited"))
@@ -13,7 +13,7 @@ load_tweets(name, type = c("user","search","stream"), format = c("binary","delim
   \item{format}{Format of the file, "binary" for binary format (.dat), "delimited" for delimited text file (.csv).}
 }
 \details{
-Use type = "user" when using \code{\link[tweetCoin]{user_tweet}} function (tweets and information from concrete users), type = "search" when using \code{\link[tweetCoin]{search_tweet}} function (tweets containing a specific word or set of words) and use "stream" when using \code{\link[tweetCoin]{stream_tweet}} function (for a live stream recollection of Twitter data). See examples.
+Files must be in the working directory and be named as former versions of the package saved them: "user_tweets_", "search_tweets_" or "stream_tweets_" (according to \code{type}), followed by the name and the extension ".dat" (binary) or ".csv" (delimited).
 }
 \value{
 A data frame of Twitter data.
@@ -22,23 +22,11 @@ A data frame of Twitter data.
 Jose L.A. Berrocal,  University of Salamanca. See \url{http://berrocal.usal.es/}.
 }
 \examples{
-\dontrun{
-
-credentials()
-
-## When using "user_tweet" function:
-user_tweet("github", maxtweets=100, format="binary")
-github <- load_tweets("github", type = "user", format="binary")
-
-## When using "search_tweets":
-search_tweet("data science", maxtweets = 300, 
-              type = "recent", format= "delimited")
-datascience <- load_tweets(name= "data science", 
-             type = "search", format= "delimited")
-
-## When using "stream_tweet":
-stream_tweet(search = "", timeout = 30,
-               output_file_name = "sample", format= "delimited")
-sample <- load_tweets("sample", "stream", "delimited")                                       
-}                    
+data(cuentalo)
+tweets <- head(cuentalo)
+old <- setwd(tempdir())
+save(tweets, file = "user_tweets_cuentalo.dat")
+rm(tweets)
+load_tweets("cuentalo", type = "user", format = "binary") # Creates "tweets"
+setwd(old)
 }

@@ -121,7 +121,7 @@ WHERE {
               FILTER((LANG(?moLabel)) = "en")}
     OPTIONAL {?entity wdt:P136 ?ge.
               ?ge rdfs:label ?geLabel.
-              FILTER((LANG(?moLabel)) = "en")}
+              FILTER((LANG(?geLabel)) = "en")}
     OPTIONAL {?entity wdt:P737 ?in.
               ?in rdfs:label ?inLabel.
               FILTER((LANG(?inLabel)) = "en")}
@@ -132,37 +132,44 @@ WHERE {
 GROUP BY ?label ?sexLabel ?birthdate ?birthplaceLabel ?deathdate ?deathplaceLabel ?citizenshipLabel
 '
 
-getWiki <-function(nombre, pre=preCode, post=postCode){
-  i <- find_item(nombre)
-  if(length(i)>0) {
-    i <- i[[1]]$id
-    x <- paste0(pre, i, post)
-    X <- suppressMessages(query_wikidata(x)[1,]) 
+fields <- c("label", "sexLabel", "birthdate", "birthplaceLabel", "deathdate",
+            "deathplaceLabel", "citizenshipLabel", "pics", "occupation", "movement",
+            "genres", "influencedby", "influencedbyQ", "notablework", "notableworkQ")
+
+getWiki <- function(nombre) {
+  X <- as.list(setNames(rep(NA_character_, length(fields)), fields))
+  X$label <- nombre
+  found <- readJSON(paste0("https://www.wikidata.org/w/api.php?action=wbsearchentities",
+                           "&language=en&limit=1&format=json&search=",
+                           URLencode(nombre, reserved=TRUE)))$search
+  if(length(found)>0) {
+    query <- paste0(preCode, found[[1]]$id, postCode)
+    rows <- readJSON(paste0("https://query.wikidata.org/sparql?format=json&query=",
+                            URLencode(query, reserved=TRUE)))$results$bindings
+    if(length(rows)>0) for(field in intersect(names(rows[[1]]), fields)) {
+      value <- rows[[1]][[field]]$value
+      if(nzchar(value)) X[[field]] <- value
+    }
   }
-  else X <- data.frame(label=nombre, sexLabel=NA, birthdate=NA, birthplaceLabel=NA, 
-                         deathdate=NA,deathplaceLabel=NA,citizenshipLabel=NA,
-                         pics=NA, occupation=NA,movement=NA,genres=NA, 
-                         influenceddby=NA, influencebyQ=NA,notablework=NA, notableworkQ=NA,
-                       stringsAsFactors = FALSE)
-  return(X)
+  return(as.data.frame(X, stringsAsFactors = FALSE))
 }
 
-transM <- function(X) {
-  dimensions <- dim(X)
-  x <- unlist(X)
-  m <- as.data.frame(matrix(x, nrow=dimensions[2], ncol=dimensions[1], byrow=TRUE), stringsAsFactors=FALSE)
-  colnames(m) <- rownames(X)
-  return(m)
+result <- do.call(rbind, lapply(namesVector, getWiki))
+rownames(result) <- NULL
+return(result)
 }
 
-X <- sapply(namesVector,getWiki)
-return(transM(X)) 
+# Wikidata services reject requests without a user agent
+readJSON <- function(address) {
+  old <- options(HTTPUserAgent = paste("tweetCoin R package;", R.version.string))
+  on.exit(options(old))
+  con <- url(address)
+  on.exit(close(con), add = TRUE)
+  fromJSON(paste(readLines(con, warn = FALSE, encoding = "UTF-8"), collapse = ""),
+           simplifyVector = FALSE)
 }
 
 
-
-url <- women$pics[2]
-name <- women$label[2]
 
 getFiles <- function(lista, path="./", ext=NULL) {
   errores <- NULL
@@ -922,7 +929,7 @@ d_retweet <-function(Tweets, author="author", text="text", date="date",
   SRTweets$message <- sub(".*?:[ ](.*)","\\1",SRTweets$text)
   SRTweets <- SRTweets[,c("Source", "Target", "message", "Date")]
   
-  PRetweets <- as.data.frame(base::setdiff(SRTweets[, c("message","Date","Source", "Target")], RetweetsN))
+  PRetweets <- SRTweets[, c("message","Date","Source", "Target")]
   
   #T3 <- Sys.time()
 

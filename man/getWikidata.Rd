@@ -18,16 +18,18 @@ This function allows extract the available information of a name or vector of na
 This informations includes, when available;  gender, birthdata and deathdate, birthplace and deathplace, citizenship, link to pics, occupation, movement, genres, from whom is influenced by and to whom influenced and a selection of notable work.
 }
 \value{
-A data.frame of 15 variables containing all the available information from the search (including, among others: sex, birthdate and deathdate, citizenship, influences and occupation). It will be empty in case of error (there is not a Wikidata page available for such name).
+A data.frame of character variables (15), with a row for each name, containing all the available information from the search (including, among others: sex, birthdate and deathdate, citizenship, influences and occupation). Only the label is filled when there is not a Wikidata entry for the name. An Internet connection is required.
 }
 \author{
 Modesto Escobar, Department of Sociology and Communication, University of Salamanca. See \url{https://sociocav.usal.es/blog/modesto-escobar/}
 }
 \examples{
+\dontrun{
 ## For a single name:
 getWikidata("Monet")
 
 ## For a larger list:
 A <- c("Monet", "Renoir", "Caillebotte")
 getWikidata(A)
+}
 }

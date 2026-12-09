@@ -21,7 +21,7 @@ prepare(data = data,
 }
 \details{
 
-This function performs the standard manipulation need to do an analysis of data extracted from Twitter using TweetCoin. It converts the data obtained by the functions \code{\link[tweetCoin]{user_tweet}}, \code{\link[tweetCoin]{search_tweet}} or \code{\link[tweetCoin]{stream_tweet}} into a format legible by the rest of \code{\link[tweetCoin]{tweetCoin-package}} functions, specially those that allows to visualice the networks as \code{\link[tweetCoin]{mention}}, \code{\link[tweetCoin]{cotweet}} or \code{\link[tweetCoin]{retweet}}.
+This function performs the standard manipulation need to do an analysis of data extracted from Twitter using TweetCoin. It converts data with the structure of the former \code{rtweet} package (up to version 0.7), such as those read by \code{\link[tweetCoin]{load_tweets}}, into a format legible by the rest of \code{\link[tweetCoin]{tweetCoin-package}} functions, specially those that allows to visualice the networks as \code{\link[tweetCoin]{mention}}, \code{\link[tweetCoin]{cotweet}} or \code{\link[tweetCoin]{retweet}}.
 
 The argument \code{info} has different options:
 
@@ -42,20 +42,14 @@ A cleaner data.frame with only the selected variables with a format legible by \
 Modesto Escobar, Department of Sociology and Communication, University of Salamanca. See \url{https://sociocav.usal.es/blog/modesto-escobar/}
 }
 \examples{
-\dontrun{ 
+\dontrun{
+## With a file "search_tweets_#sociology.dat" in the working directory:
+load_tweets("#sociology", type = "search") # Creates "tweets"
 
-## Extracting tweets using the hastag #sociology as an example:
-# search_tweet("#sociology", maxtweets= 100)
-
-## Loading into our directory:
-# sociology<- load_tweets("#sociology", type = "search")
-
-## Now we can prepare this dataset for future work, maybe just selecting the original tweets:
-
-# clean_sociology <- prepare( data = sociology, 
-#       info = c("fields", "cotweets", "inform"),
-#       original = TRUE, quote = FALSE, 
-#       retweet = FALSE)
-
+## Select the original tweets:
+clean_sociology <- prepare(data = tweets,
+       info = c("fields", "cotweets", "inform"),
+       original = TRUE, quote = FALSE,
+       retweet = FALSE)
 }
 }

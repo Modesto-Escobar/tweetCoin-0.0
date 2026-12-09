@@ -2,7 +2,7 @@
 \alias{join_tweets}
 \title{Join two or more datasets of Twitter data}
 \description{
-This function joins two or more datasets containing tweets obtained through the different download functions from tweetCoin.
+Joins two or more datasets of tweets saved in files. Tweets can no longer be downloaded with this package: this function reads files already saved.
 }
 \usage{
 join_tweets(names, type = c("user", "search", "stream"), 
@@ -14,9 +14,8 @@ join_tweets(names, type = c("user", "search", "stream"),
   \item{format}{Format of the file, "binary" for binary format (.dat), "delimited" for delimited text file (.csv).}
 }
 \details{
-Use type = "user" when using \code{\link[tweetCoin]{user_tweet}} function (tweets and information from concrete users), type = "search" when using \code{\link[tweetCoin]{search_tweet}} function (tweets containing a specific word or set of words) and use "stream" when using \code{\link[tweetCoin]{stream_tweet}} function (for a live stream recollection of Twitter data). See examples.
+Files must be in the working directory and be named as former versions of the package saved them: "user_tweets_", "search_tweets_" or "stream_tweets_" (according to \code{type}), followed by the name and the extension ".dat" (binary) or ".csv" (delimited).
 }
-
 \value{
 A data frame of Twitter data.
 }
@@ -24,17 +23,12 @@ A data frame of Twitter data.
 Jose L.A. Berrocal,  University of Salamanca. See \url{http://berrocal.usal.es/}.
 }
 \examples{
-\dontrun{
-
-## This function is useful when you have several 
-## datasets with the same query, as for example:
-credentials()
-search_tweet(search = "stats", maxtweets = 50, format = "binary")
-search_tweet(search = "rstats", maxtweets = 50, format = "binary")
-
-##Use join_tweets function to parse them in the same dataset, as here:
-names <- c("stats", "rstats")
-A<- join_tweets(names = names, type = "search", format = "binary")
-
-}
+data(cuentalo)
+old <- setwd(tempdir())
+tweets <- cuentalo[1:5, ]
+save(tweets, file = "search_tweets_first.dat")
+tweets <- cuentalo[6:10, ]
+save(tweets, file = "search_tweets_second.dat")
+A <- join_tweets(c("first", "second"), type = "search", format = "binary")
+setwd(old)
 }

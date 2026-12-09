@@ -54,5 +54,5 @@ n <- d_cotext(data=Shakespeare, text="elements", sep="|",
 n2 <- d_cotext(data = Shakespeare, 
                text = "elements", sep="|", date = "date",
                size = "degree", zoom = 2, repulsion = 32, 
-               distance= 18)
+               distance= 18, interval=3600*24, support=12)
 }

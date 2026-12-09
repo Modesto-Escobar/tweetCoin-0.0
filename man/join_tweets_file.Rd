@@ -2,7 +2,7 @@
 \alias{join_tweets_file}
 \title{Join two ore more datasets through a .txt file.}
 \description{
-This function joins two or more datasets containing tweets obtained through the different download functions from tweetCoin using a .txt file.
+Joins two or more datasets of tweets saved in files, whose names are listed in a .txt file. Tweets can no longer be downloaded with this package: this function reads files already saved.
 }
 \usage{
 join_tweets_file(file = "users.txt",
@@ -15,9 +15,8 @@ join_tweets_file(file = "users.txt",
   \item{format}{Format of the file, "binary" for binary format (.dat), "delimited" for delimited text file (.csv).}
 }
 \details{
-Use type = "user" when using \code{\link[tweetCoin]{user_tweet}} function (tweets and information from concrete users), type = "search" when using \code{\link[tweetCoin]{search_tweet}} function (tweets containing a specific word or set of words) and use "stream" when using \code{\link[tweetCoin]{stream_tweet}} function (for a live stream recollection of Twitter data). See examples.
+Files must be in the working directory and be named as former versions of the package saved them: "user_tweets_", "search_tweets_" or "stream_tweets_" (according to \code{type}), followed by the name and the extension ".dat" (binary) or ".csv" (delimited).
 }
-
 \value{
 A data frame of Twitter data.
 }
@@ -25,22 +24,14 @@ A data frame of Twitter data.
 Jose L.A. Berrocal,  University of Salamanca. See \url{http://berrocal.usal.es/}.
 }
 \examples{
-\dontrun{
-
-## In this example we are going to join two datasets
-## containing user's data: 
-credentials()
-user_tweet("rstudio", maxtweets = 20, format = "binary")
-user_tweet("rstudiotips", maxtweets = 20, format = "binary")
-
-## We need and .txt file with the names of the files
-## with the data:
-users<-c("rstudio", "rstudiotips")
-write.table(users, file = "users.txt")
-
-## Once we have the .txt file, we only need to specify
-## the type and format of the data:
-A<-join_tweets_file(file = "users.txt", type ="user", format = "binary")
-
-}
+data(cuentalo)
+old <- setwd(tempdir())
+tweets <- cuentalo[1:5, ]
+save(tweets, file = "user_tweets_first.dat")
+tweets <- cuentalo[6:10, ]
+save(tweets, file = "user_tweets_second.dat")
+write.table(c("first", "second"), file = "users.txt",
+            row.names = FALSE, col.names = FALSE)
+A <- join_tweets_file("users.txt", type = "user", format = "binary")
+setwd(old)
 }
