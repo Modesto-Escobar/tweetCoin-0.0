@@ -201,6 +201,20 @@ filext <- function (fn) {
   ext
 }
 
+# User names compared regardless of case and of the leading "@"
+userKey <- function(x) tolower(sub("^@","",x))
+
+# Writes the retweeted or mentioned users as the authors are written
+likeAuthors <- function(users, authors) {
+  if (any(grepl("^@", authors))) users else sub("^@","",users)
+}
+
+# Number of messages in authors written by each of the users
+countTweets <- function(users, authors) {
+  keys <- userKey(users)
+  as.vector(table(factor(userKey(authors), levels=unique(keys)))[keys])
+}
+
 linkTwitter <- function(entity) {
   link <- ""
   link <- ifelse(substr(entity,1,1)=="@", paste0('<a href="https://twitter.com/', sub("^@","", entity), '" target="_blank">', 
@@ -215,7 +229,7 @@ hashtag_extract<- function(texto, characters="#@", excludeRT=TRUE, oldText=NULL,
   charsearch <- paste0("[",characters,"][A-Za-z_0-9]{2,}")
   texto <- gsub("([.,;:])(\\S)","\\1 \\2", gsub("<.*>","",enc2native(texto)))
   texto <- tolower(iconv(texto, to="ASCII//TRANSLIT"))
-  if (excludeRT) texto <- sub("^rt .*?:","",texto)
+  if (excludeRT) texto <- sub("^rt @.*?:","",texto)
   hh <-function(texto,charsearch){
     paste(unlist(regmatches(texto, gregexpr(charsearch, texto, perl=TRUE))),collapse="|")
   }
@@ -235,9 +249,11 @@ mention <- function(data, author="author", text="text", allAuthors=FALSE, ...) {
   mat <- as.data.frame(t(sapply(q, "[", i = seq.max)))
   if(dim(mat)[1]==1 & dim(mat)[2]!=1) mat <- t(mat)
   rownames(mat) <- c()
-  table <- unique(data.frame(author=data[[author]], name=paste0(tolower(sub("^@","",iconv(data[[author]],to="ASCII//TRANSLIT"))))))
+  table <- data.frame(author=data[[author]], name=userKey(iconv(data[[author]],to="ASCII//TRANSLIT")))
+  table <- table[!duplicated(table$name), ]
+  withAt <- any(grepl("^@", data[[author]]))
   rownames(table) <- table$name; table$name <- NULL
-  data[[author]] <- tolower(iconv(data[[author]],to="ASCII//TRANSLIT"))
+  data[[author]] <- userKey(iconv(data[[author]],to="ASCII//TRANSLIT"))
   authors <- as.data.frame(table(data[[author]])); names(authors) <- c("name", "tweets")
   newData <- cbind(data[,author], mat)
   if(length(table(newData$V1))>0) {
@@ -255,14 +271,14 @@ mention <- function(data, author="author", text="text", allAuthors=FALSE, ...) {
   if(!exists("labelSize", arguments)) arguments$labelSize <- "degree"
   net <- do.call(netCoin, arguments)
   net$nodes <- merge(net$nodes, authors, all.x=TRUE, all.y=allAuthors)
-  net$nodes$link <- linkTwitter(net$nodes$name)
+  net$nodes$link <- linkTwitter(paste0("@", net$nodes$name))
   net$nodes$tweets <- ifelse(is.na(net$nodes$tweets), 0, net$nodes$tweets)
   if(exists("language",arguments) && arguments$language=="es") type = "tipo" else type = "type"
   net$nodes[[type]] <-ifelse(net$nodes$tweets==0, "only mentioned", "author")
   degreeFilter <- ifelse(exists("degreeFilter", arguments), arguments$degreeFilter, 0)
   net <- addNetCoin(net, color=type, shape=type, degreeFilter=degreeFilter)
-  targets <- setdiff(net$nodes$name, names(table))
-  tableT  <- data.frame(author=targets, row.names=targets)
+  targets <- setdiff(net$nodes$name, rownames(table))
+  tableT  <- data.frame(author=if(withAt) sprintf("@%s", targets) else targets, row.names=targets)
   table   <- rbind(table, tableT)
   net$nodes$name   <- table[net$nodes$name, "author"]
   net$links$Source <- table[net$links$Source, "author"]
@@ -315,11 +331,12 @@ cotext <- function(data, text="text", sep=" ", minF=1, ...) {
 
 
 retweet <- function(data, sender="author", text="text", language="en", nodes=NULL, ...){
-  X <- data[grepl("^RT ",data[[text]]), c(sender, text)]
+  X <- data[grepl("^RT @",data[[text]]), c(sender, text)]
   if(inherits(X[[sender]], "haven_labelled")) X[[sender]] <- as_factor(X[[sender]])
   if(!inherits(X[[sender]], "character")) X[[sender]] <- as.character(paste(X[[sender]]))
   L <- data.frame(Source=X[[sender]], Target=sub("^RT (@*.*?): .*","\\1", X[[text]]), 
                   stringsAsFactors = FALSE)
+  L$Target <- likeAuthors(L$Target, X[[sender]])
   L$N <- 0
   Links <- aggregate(N~Source+Target,data= L,FUN=length)
   Nodes <- data.frame(name=unique(c(Links$Source,Links$Target)), stringsAsFactors = FALSE)
@@ -462,19 +479,15 @@ d_mention <-function(Tweets, author="author", text="text", date="date", imagedir
   
   attributes(Tweets[[date]])$tzone <-tzone
   
-  if (all(grepl("^$",Tweets$target))) {
-    TT <- aggregate(target~author, FUN = length, data=Tweets[Tweets$target=="",])
-    names(TT) <- c("name","Tweets")
-  }
-  
   Messages <-
     Tweets [Tweets$target=="" & Tweets$author!="",]
   Messages <- Messages[order(Messages$date),]
   if("location" %in% fields) Messages$location <- substr(Messages$location,1,50)
   Messages <- Messages[!is.na(date), c("date", "author", "text", fields)]
   if(!is.null(fields)) {
-    Messages$name <- paste0("@",Messages$author)
+    Messages$name <- userKey(Messages$author)
     Fields <- aggregate(.~name, data=Messages[,c(fields,"name")], FUN=tail,1)
+    Messages$name <- NULL
   }
   
   
@@ -503,15 +516,11 @@ d_mention <-function(Tweets, author="author", text="text", date="date", imagedir
   Authors$Degree   <- strength(Graph)
   Authors$label    <- ifelse(Authors$Degree>minlabel, as.character(Authors$name), " ")
   Authors$size     <- ifelse(Authors$Degree>2, Authors$Degree, 0)
-  if(exists("TT")) {
-    Authors<- merge(Authors, TT, by="name", all.x=TRUE)
-    Authors$Tweets    <- ifelse(is.na(Authors$Tweets), 0, Authors$Tweets)
-  }
-  else Authors$Tweets <- 0
+  Authors$Tweets <- countTweets(Authors$name, Messages$author)
   Authors <- merge(Authors, T.out, by="name", all.x=TRUE)
   Authors <- merge(Authors, T.in ,  by="name", all.x=TRUE)
   Authors$link <- linkTwitter(Authors$name)
-  if(!is.null(fields)) Authors <- merge(Authors, Fields, by="name", all.x=TRUE)
+  if(!is.null(fields)) Authors <- cbind(Authors, Fields[match(userKey(Authors$name), Fields$name), fields, drop=FALSE])
   arguments$image <- NULL
   if(!is.null(imagedir)) {
     Authors$image <- paste0(imagedir,"/",sub("@","",Authors$name),".",ext)
@@ -548,15 +557,6 @@ d_mention <-function(Tweets, author="author", text="text", date="date", imagedir
     rets  <- Messages[Messages$date <= serie[i],]
     
     
-    tt <- # Original number of tweets by authorn
-      as.data.frame(table(Messages[Messages[[date]]<= serie[i], "name"]))
-    if(nrow(tt)==0) {
-      tt <- as.data.frame(table(Messages[Messages[[date]]<=serie[i], "name"]))
-      tt$Freq=0
-      
-    }
-    names(tt) <- c("name","tweets")
-    
     ncoin[[i]] <- mention(Messages[Messages[[date]]<=serie[i],c(author, text)])
     if(!is.data.frame(ncoin[[i]]$links)) {
       ncoin[[i]] <- NULL
@@ -574,8 +574,7 @@ d_mention <-function(Tweets, author="author", text="text", date="date", imagedir
     nodes <- merge(nodes, t.out, by="name", sort=FALSE, all.x=TRUE)
     nodes <- merge(nodes, t.in, by="name", sort=FALSE, all.x=TRUE)
     nodes <- merge(nodes, Authors, by="name", sort=FALSE, all.x=TRUE)
-    nodes <- merge(nodes, tt, by="name", all.x=TRUE)
-    nodes$tweets    <- ifelse(is.na(nodes$tweets), 0, nodes$tweets)
+    nodes$tweets    <- countTweets(nodes$name, rets$author)
     nodes$mentions    <- ifelse(is.na(nodes$mentions), 0, nodes$mentions)
     nodes$mentioned    <- ifelse(is.na(nodes$mentioned), 0, nodes$mentioned)
     nodes[[type]] <-ifelse(nodes$tweets==0, "only mentioned", "author")
@@ -637,18 +636,13 @@ d_cotweet <-function(Tweets, author="author", text="text", date="date",
   
   attributes(Tweets[[date]])$tzone <-tzone
   
-  if (all(grepl("^$",Tweets$target))) {
-    TT <- aggregate(target~author, FUN = length, data=Tweets[Tweets$target=="",])
-    names(TT) <- c("name","Tweets")
-  }
-  
   Messages <-
     Tweets [Tweets$target=="" & Tweets$author!="",]
   Messages <- Messages[order(Messages$date),]
   if("location" %in% fields) Messages$location <- substr(Messages$location,1,50)
   Messages <- Messages[!is.na(date), c("date", "author", "text", fields)]
   if(!is.null(fields)) {
-    Messages$name <- paste0("@",Messages$author)
+    Messages$name <- userKey(Messages$author)
     Fields <- aggregate(.~name, data=Messages[,c(fields,"name")], FUN=tail,1)
     Messages$name <- NULL
   }
@@ -672,13 +666,9 @@ d_cotweet <-function(Tweets, author="author", text="text", date="date",
     Authors$Degree   <- strength(Graph)
   Authors$label    <- ifelse(Authors$Degree>minlabel, as.character(Authors$name), " ")
   Authors$size     <- ifelse(Authors$Degree>2, Authors$Degree, 0)
-  if(!is.null(fields)) Authors <- merge(Authors, Fields, by="name", all.x=TRUE)
+  if(!is.null(fields)) Authors <- cbind(Authors, Fields[match(userKey(Authors$name), Fields$name), fields, drop=FALSE])
   Authors$link <- linkTwitter(Authors$name)
-  if(exists("TT")) {
-    Authors<- merge(Authors, TT, by="name", all.x=TRUE)
-    Authors$Tweets    <- ifelse(is.na(Authors$Tweets), 0, Authors$Tweets)
-  }
-  else Authors$Tweets <- 0
+  Authors$Tweets <- countTweets(Authors$name, Messages$author)
   # Authors <- merge(Authors, T.out, by="name", all.x=TRUE)
   # Authors <- merge(Authors, T.in ,  by="name", all.x=TRUE)
   Authors <- Authors[, c("name", "link", "Tweets", "Degree", 
@@ -712,15 +702,6 @@ d_cotweet <-function(Tweets, author="author", text="text", date="date",
     rets  <- Messages[Messages$date <= serie[i],]
     
     
-    tt <- # Original number of tweets by authorn
-      as.data.frame(table(Tweets[Tweets[[date]]<= serie[i] & Tweets$target=="",author]))
-    if(nrow(tt)==0) {
-      tt <- as.data.frame(table(Tweets[Tweets[[date]]<=serie[i],author]))
-      tt$Freq=0
-      
-    }
-    names(tt) <- c("name","tweets")
-    
     if(count < length(serie)) {
       ncoin[[i]] <- cotweet(Messages[Messages[[date]]<=serie[i],c(author, text)], searchers=searchers)
       # t.out <- as.data.frame(xtabs(X~Source, ncoin[[i]]$links)); names(t.out) <-c("name", "mentions")
@@ -738,8 +719,7 @@ d_cotweet <-function(Tweets, author="author", text="text", date="date",
     # nodes <- merge(nodes, t.out, by="name", sort=FALSE, all.x=TRUE)
     # nodes <- merge(nodes, t.in, by="name", sort=FALSE, all.x=TRUE)
     nodes <- merge(nodes, Authors, by="name", sort=FALSE, all.x=TRUE)
-    nodes <- merge(nodes, tt, by="name", all.x=TRUE)
-    nodes$tweets    <- ifelse(is.na(nodes$tweets), 0, nodes$tweets)
+    nodes$tweets    <- countTweets(nodes$name, rets$author)
     # nodes$mentions    <- ifelse(is.na(nodes$mentions), 0, nodes$mentions)
     # nodes$mentioned    <- ifelse(is.na(nodes$mentioned), 0, nodes$mentioned)
     nodes <- nodes[,c("name", "tweets", "Tweets", "Degree", fields,
@@ -897,15 +877,11 @@ d_retweet <-function(Tweets, author="author", text="text", date="date",
   # T1 <- Sys.time() #A ----
   
   Tweets$target<-ifelse(grepl("^RT @",Tweets[[text]]),sub(".*(@.*?):[ ].*","\\1",Tweets[[text]]),"")
+  Tweets$target <- likeAuthors(Tweets$target, Tweets[[author]])
   
   attributes(Tweets[[date]])$tzone <-tzone
   
- if (all(grepl("^$",Tweets$target))) {
-   TT <- aggregate(target~author, FUN = length, data=Tweets[Tweets$target=="",])
-   names(TT) <- c("name","Tweets")
-   }
-  
-  Messages <-
+ Messages <-
     Tweets [Tweets$target=="" & Tweets$author!="",]
   Messages <- Messages[order(Messages$date),]
   if("location" %in% fields) Messages$location <- substr(Messages$location,1,50)
@@ -924,8 +900,11 @@ d_retweet <-function(Tweets, author="author", text="text", date="date",
   
   set.seed(2020)
   nsample <- min(nrow(Retweets),max(n-nrow(RetweetsN),n-round(n/2)))
-  SRTweets <- rbind(Retweets[sample(nrow(Retweets),nsample),c("text","Date","Source")], RetweetsN)
-  SRTweets$Target  <- sub(".*(@.*?):[ ].*","\\1",SRTweets$text)
+  # the sample plus the first retweet of the main messages, without repeating rows
+  first <- match(paste(RetweetsN$Source, as.numeric(RetweetsN$Date), RetweetsN$text),
+                 paste(Retweets$Source, as.numeric(Retweets$Date), Retweets$text))
+  SRTweets <- Retweets[union(sample(nrow(Retweets),nsample), first),c("text","Date","Source")]
+  SRTweets$Target  <- likeAuthors(sub(".*(@.*?):[ ].*","\\1",SRTweets$text), Tweets[[author]])
   SRTweets$message <- sub(".*?:[ ](.*)","\\1",SRTweets$text)
   SRTweets <- SRTweets[,c("Source", "Target", "message", "Date")]
   
@@ -969,11 +948,7 @@ d_retweet <-function(Tweets, author="author", text="text", date="date",
   Authors$label    <- ifelse(Authors$Degree>minlabel, as.character(Authors$name), " ")
   Authors$size     <- ifelse(Authors$Degree>2, Authors$Degree, 0)
   Authors          <- merge(Authors, AuthorsT, by="name", all.x=TRUE)
-  if(exists("TT")) {
-    Authors<- merge(Authors, TT, by="name", all.x=TRUE)
-    Authors$Tweets    <- ifelse(is.na(Authors$Tweets), 0, Authors$Tweets)
-  }
-  else Authors$Tweets <- 0
+  Authors$Tweets <- countTweets(Authors$name, Tweets$author[Tweets$target==""])
   Authors <- Authors[, c("name", "link", "Tweets", "Retweets", "Retweeted", "Degree", 
                          fields, "Walktrap", "label", "size")]
   

@@ -1,6 +1,6 @@
 Package: tweetCoin
 Type: Package
-Version: 0.2.0
+Version: 0.2.2
 Date: 2026-12-09
 Title: netCoin for Twitter
 Description: Create interactive analytic networks from Twitter messages.
